@@ -17,7 +17,7 @@ from telegram.ext import (
 )
 
 # ============ YAHAN APNA TOKEN DALO ============
-HOST_TOKEN = os.getenv("9147007852:AAFBwQ_vaIhxDA2t-y_85mFp9_eLyzlAx_A", "").strip()
+BOT_TOKEN = os.getenv("9147007852:AAFBwQ_vaIhxDA2t-y_85mFp9_eLyzlAx_A", "").strip()
 ADMIN_ID = int(os.getenv("ADMIN_ID", "6951708653"))
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "@ANSHXOW9ER")
 
