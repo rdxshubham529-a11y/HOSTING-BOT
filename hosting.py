@@ -17,9 +17,12 @@ from telegram.ext import (
 )
 
 # ============ YAHAN APNA TOKEN DALO ============
-HOST_TOKEN = "9147007852:AAFBwQ_vaIhxDA2t-y_85mFp9_eLyzlAx_A"
-ADMIN_ID = 6951708653  # @userinfobot se apni ID lo
-ADMIN_USERNAME = "@ANSHXOW9ER"
+HOST_TOKEN = os.getenv("9147007852:AAFBwQ_vaIhxDA2t-y_85mFp9_eLyzlAx_A", "").strip()
+ADMIN_ID = int(os.getenv("ADMIN_ID", "6951708653"))
+ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "@ANSHXOW9ER")
+
+if not HOST_TOKEN:
+    raise RuntimeError("HOST_TOKEN environment variable is missing. Set it in Render.")
 # ================================================
 
 # ============ COLORFUL BUTTON MAP ============
@@ -38,11 +41,8 @@ BUTTON_COLORS = {
 
 
 def make_colored_button(label: str) -> KeyboardButton:
-    color_name = BUTTON_COLORS.get(label, "ocean_blue")
-    try:
-        return KeyboardButton(label, api_kwargs={"color": color_name})
-    except TypeError:
-        return KeyboardButton(label)
+    # Telegram ReplyKeyboardMarkup buttons do not support custom colors.
+    return KeyboardButton(label)
 
 
 # =============================================
@@ -114,6 +114,18 @@ def save_db(data: dict) -> None:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp_path, DB_FILE)
+
+
+def is_admin_update(update: Update) -> bool:
+    return bool(update.effective_user and update.effective_user.id == ADMIN_ID)
+
+
+async def require_admin(update: Update) -> bool:
+    if is_admin_update(update):
+        return True
+    if update.effective_message:
+        await update.effective_message.reply_text("This hosting control is available to the administrator only.")
+    return False
 
 
 def get_main_keyboard(user_id: int) -> ReplyKeyboardMarkup:
@@ -199,6 +211,8 @@ def start_user_bot(uid: int, bot_key: str, token: str):
     safe_bot = sanitize_key(bot_key)
     if not safe_bot:
         raise ValueError("Invalid bot key")
+    if not token:
+        raise ValueError("Bot token is missing")
 
     folder = get_bot_folder(uid, safe_bot)
     os.makedirs(folder, exist_ok=True)
@@ -414,6 +428,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def host_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await require_admin(update):
+        return ConversationHandler.END
     uid = update.effective_user.id
     db = load_db()
     uid_str = str(uid)
@@ -446,6 +462,8 @@ async def host_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def prompt_upload_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await require_admin(update):
+        return ConversationHandler.END
     uid = update.effective_user.id
     if not context.user_data.get("new_bot_key"):
         context.user_data["new_bot_key"] = "bot_1"
@@ -458,6 +476,8 @@ async def prompt_upload_file(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 async def get_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await require_admin(update):
+        return ConversationHandler.END
     doc = update.message.document
     uid = update.effective_user.id
     file_name = (doc.file_name or "") if doc else ""
@@ -512,6 +532,8 @@ async def get_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def get_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await require_admin(update):
+        return ConversationHandler.END
     uid = update.effective_user.id
     token = (update.message.text or "").strip()
     if ":" not in token or len(token) < 30 or any(ch.isspace() for ch in token):
@@ -535,6 +557,8 @@ async def get_token(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def get_req(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await require_admin(update):
+        return ConversationHandler.END
     uid = update.effective_user.id
     uid_str = str(uid)
     bot_key = sanitize_key(context.user_data.get("new_bot_key") or "bot_1") or "bot_1"
